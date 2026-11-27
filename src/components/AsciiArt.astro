@@ -1,0 +1,12 @@
+<!-- Original ringed planet + moon, generated as ASCII in the browser with drifting cloud bands. -->
+<pre class="art" id="ascii-art" aria-hidden="true"></pre>
+
+<script>
+  import { renderPlanet } from "../scripts/ascii";
+  const el = document.getElementById("ascii-art")!;
+  let t = 0;
+  el.textContent = renderPlanet(0);
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    setInterval(() => { if (!document.hidden) el.textContent = renderPlanet((t += 0.03)); }, 100);
+  }
+</script>

@@ -1,0 +1,71 @@
+---
+// Tech stack — option 8.10 (logic ported verbatim from here/TechStack.astro)
+// Outlined pills that decrypt one after another when scrolled into view,
+// a "spotlight" (src/scripts/spotlight.ts) that dims pills away from the hovered one,
+// and invert + decrypt on hover.
+import { TECHNOLOGIES } from "../data/site";
+---
+<div class="stack" data-stack data-spotlight=".tech">
+  {TECHNOLOGIES.map((t) => <span class="tech" data-name={t}>{t}</span>)}
+</div>
+
+<style>
+  .stack {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem;
+    max-width: 980px; margin: 0 auto;
+  }
+  .tech {
+    --a: 1;                                   /* spotlight intensity, set by JS */
+    display: inline-block; padding: 2px 16px; border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, var(--a));
+    color: rgba(255, 255, 255, var(--a));
+    background: rgba(0, 0, 0, .55);
+    white-space: nowrap; user-select: none;
+    transition: background .15s, color .35s, border-color .35s, transform .15s ease;
+  }
+  @media (hover: hover) {   /* touch screens: avoid the pill staying inverted after a tap */
+    .tech:hover { background: #fff; color: #000; border-color: #fff; transform: scale(1.08); }
+  }
+  /* hidden until its turn in the sequence (only when JS runs) */
+  .stack.armed .tech:not(.on) { opacity: 0; }
+</style>
+
+<script>
+  const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*<>/";
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function decrypt(el: HTMLElement, ms = 450) {
+    const txt = el.dataset.name ?? el.textContent ?? "";
+    cancelAnimationFrame((el as any)._raf);
+    const t0 = performance.now();
+    const tick = (now: number) => {
+      const p = Math.min((now - t0) / ms, 1);
+      const n = Math.floor(p * txt.length);
+      el.textContent = [...txt]
+        .map((c, i) => (i < n || c === " " ? c : GLYPHS[(Math.random() * GLYPHS.length) | 0]))
+        .join("");
+      if (p < 1) (el as any)._raf = requestAnimationFrame(tick);
+    };
+    (el as any)._raf = requestAnimationFrame(tick);
+  }
+
+  document.querySelectorAll<HTMLElement>("[data-stack]").forEach((stack) => {
+    const items = [...stack.querySelectorAll<HTMLElement>(".tech")];
+
+    // hover: invert (CSS) + decrypt
+    items.forEach((el) => el.addEventListener("mouseenter", () => !reduce && decrypt(el)));
+    if (reduce) return;
+
+    // 1) sequential decrypt the first time the section is visible
+    stack.classList.add("armed");
+    new IntersectionObserver(([entry], io) => {
+      if (!entry.isIntersecting) return;
+      items.forEach((el, i) =>
+        setTimeout(() => { el.classList.add("on"); decrypt(el, 600); }, i * 120)
+      );
+      io.disconnect();
+    }, { threshold: 0.4 }).observe(stack);
+
+  });
+  // 2) spotlight: shared with the cards, contact and nav — see src/scripts/spotlight.ts
+</script>

@@ -1,0 +1,81 @@
+---
+import Layout from "../layouts/Layout.astro";
+import StarfieldBackground from "../components/StarfieldBackground.astro";
+import AsciiArt from "../components/AsciiArt.astro";
+import ProjectCard from "../components/ProjectCard.astro";
+import TechStack from "../components/TechStack.astro";
+import { SITE, LABELS, PROJECTS } from "../data/site";
+const year = new Date().getFullYear();
+const home = import.meta.env.BASE_URL;
+---
+<Layout>
+  <StarfieldBackground />
+  <div class="page">
+    <nav>
+      <a class="logo" href={home}>{SITE.logo}</a>
+      <ul data-spotlight="a">
+        <li><a href="#projects">{LABELS.projects}</a></li>
+        {SITE.github && <li><a href={SITE.github} target="_blank" rel="noopener">Github</a></li>}
+        <li><a href="#contact">{LABELS.contact}</a></li>
+      </ul>
+    </nav>
+
+    <header class="hero">
+      <div class="text">
+        <h1 class="title">&lt;{SITE.name}<span class="caret">_</span>/&gt;</h1>
+        <p class="subtitle">{SITE.subtitle} <span>{SITE.subtitleDim}</span></p>
+      </div>
+      <AsciiArt />
+    </header>
+
+    <section id="projects">
+      <h2>&lt;{LABELS.projects} /&gt;</h2>
+      <div class="grid" data-spotlight=".card">
+        {PROJECTS.map((p) => <ProjectCard project={p} />)}
+      </div>
+    </section>
+
+    <section>
+      <h2>&lt;{LABELS.tech} /&gt;</h2>
+      <TechStack />
+    </section>
+
+    <section id="contact" class="contact">
+      <h2>&lt;{LABELS.contact} /&gt;</h2>
+      <div class="links" data-spotlight="a">
+        {SITE.email && <a href={`mailto:${SITE.email}`} data-copy={SITE.email} title={LABELS.copyHint}>{SITE.email}</a>}
+        {SITE.github && <a href={SITE.github} target="_blank" rel="noopener">github</a>}
+        {SITE.linkedin && <a href={SITE.linkedin} target="_blank" rel="noopener">linkedin</a>}
+      </div>
+    </section>
+  </div>
+
+  <footer>© {year} {SITE.fullName}</footer>
+  <div class="toast" id="toast" role="status" aria-live="polite" data-copied={LABELS.copied}></div>
+</Layout>
+
+<script>
+  import { initSpotlights } from "../scripts/spotlight";
+  initSpotlights();
+
+  // Email link copies the address instead of opening a mail client.
+  // Without JS (or if the clipboard is blocked) it falls back to the normal mailto: link.
+  const toast = document.getElementById("toast")!;
+  let hide: ReturnType<typeof setTimeout>;
+  document.querySelectorAll<HTMLAnchorElement>("a[data-copy]").forEach((a) => {
+    a.addEventListener("click", async (e) => {
+      if (!navigator.clipboard) return;
+      e.preventDefault();
+      try {
+        await navigator.clipboard.writeText(a.dataset.copy!);
+      } catch {
+        location.href = a.href;
+        return;
+      }
+      toast.textContent = toast.dataset.copied!;
+      toast.classList.add("show");
+      clearTimeout(hide);
+      hide = setTimeout(() => toast.classList.remove("show"), 2200);
+    });
+  });
+</script>

@@ -1,0 +1,106 @@
+<!-- Deep-space background: ASCII stars in 3 parallax layers drifting left, twinkling,
+     with a rare ASCII shooting star. Tweak the LAYERS table to change the feel. -->
+<canvas id="star-bg" aria-hidden="true"></canvas>
+
+<style>
+  #star-bg { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
+</style>
+
+<script>
+  const c = document.getElementById("star-bg") as HTMLCanvasElement;
+  const x = c.getContext("2d")!;
+
+  // far → near: smaller, dimmer, slower glyphs at the back
+  const LAYERS = [
+    { glyphs: ".",    size: 14, speed: 4,  alpha: 0.35, density: 1 / 2500 },
+    { glyphs: ".·+",  size: 18, speed: 10, alpha: 0.6,  density: 1 / 9000 },
+    { glyphs: "+*✦",  size: 24, speed: 22, alpha: 0.9,  density: 1 / 40000 },
+  ];
+
+  type Star = { x: number; y: number; ch: string; layer: number; phase: number; tw: number };
+  type Comet = { x: number; y: number; vx: number; vy: number; life: number };
+  let stars: Star[] = [];
+  let comet: Comet | null = null;
+  let w = 0, h = 0;
+
+  const pick = (s: string) => s[(Math.random() * s.length) | 0];
+
+  function size() {
+    const dpr = Math.min(devicePixelRatio, 2);
+    const pw = w, ph = h;
+    w = innerWidth; h = innerHeight;
+    c.width = w * dpr; c.height = h * dpr;
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.textBaseline = "middle"; x.textAlign = "center";
+    // Mobile browsers fire resize whenever the address bar slides in/out while scrolling.
+    // Keep the same stars (just stretch their positions) unless the width really changed,
+    // e.g. rotating the phone, so the sky doesn't re-scatter mid-scroll.
+    if (stars.length && Math.abs(w - pw) < pw * 0.2) {
+      for (const s of stars) { s.x *= w / pw; s.y *= h / ph; }
+      return;
+    }
+    stars = [];
+    LAYERS.forEach((L, layer) => {
+      const n = Math.round(w * h * L.density);
+      for (let i = 0; i < n; i++) {
+        stars.push({
+          x: Math.random() * w, y: Math.random() * h, ch: pick(L.glyphs), layer,
+          phase: Math.random() * Math.PI * 2, tw: 0.5 + Math.random() * 1.5,
+        });
+      }
+    });
+  }
+
+  function draw(t: number) {
+    x.clearRect(0, 0, w, h);
+    let cur = -1;
+    for (const s of stars) {
+      const L = LAYERS[s.layer];
+      if (s.layer !== cur) { x.font = `${L.size}px VT323, monospace`; cur = s.layer; }
+      const twinkle = 0.65 + 0.35 * Math.sin(t * s.tw + s.phase);
+      x.fillStyle = `rgba(255,255,255,${L.alpha * twinkle})`;
+      x.fillText(s.ch, s.x, s.y);
+    }
+    if (comet) {
+      x.font = "22px VT323, monospace";
+      const tail = "*-~~--··";
+      for (let i = 0; i < tail.length; i++) {
+        x.fillStyle = `rgba(255,255,255,${(1 - i / tail.length) * Math.min(1, comet.life)})`;
+        x.fillText(tail[i], comet.x - comet.vx * i * 0.018, comet.y - comet.vy * i * 0.018);
+      }
+    }
+  }
+
+  function step(dt: number) {
+    for (const s of stars) {
+      s.x -= LAYERS[s.layer].speed * dt;
+      if (s.x < -20) { s.x = w + 20; s.y = Math.random() * h; }
+    }
+    if (comet) {
+      comet.x += comet.vx * dt; comet.y += comet.vy * dt; comet.life -= dt * 0.6;
+      if (comet.life <= 0 || comet.x < -100 || comet.y > h + 100) comet = null;
+    } else if (Math.random() < dt / 9) {        // roughly one every ~9s
+      comet = { x: w * (0.4 + Math.random() * 0.6), y: Math.random() * h * 0.4,
+                vx: -(500 + Math.random() * 300), vy: 160 + Math.random() * 120, life: 1.6 };
+    }
+  }
+
+  size();
+  addEventListener("resize", size);
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  if (still) {
+    draw(0);
+    document.fonts.ready.then(() => draw(0));
+    addEventListener("resize", () => draw(0));
+  } else {
+    let last = performance.now();
+    const loop = (now: number) => {
+      const dt = Math.min((now - last) / 1000, 0.1);   // clamp after tab switches
+      last = now;
+      step(dt); draw(now / 1000);
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+</script>

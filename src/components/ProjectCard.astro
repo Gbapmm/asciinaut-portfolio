@@ -1,0 +1,20 @@
+---
+import { projectUrl, STATUS_LABEL, LABELS, type Project } from "../data/site";
+interface Props { project: Project }
+const { project } = Astro.props;
+const url = projectUrl(project);
+const host = new URL(url).host;
+---
+<article class="card">
+  <div class="host">{host}</div>
+  <h3>{project.name}</h3>
+  <div class="meta">[{STATUS_LABEL[project.status]}]</div>
+  <div class="pills stack">{project.stack.map((t) => <span>{t}</span>)}</div>
+  <p>{project.description}</p>
+  <div class="links">
+    {project.status === "live"
+      ? <a href={url} target="_blank" rel="noopener">{LABELS.visit} ❯</a>
+      : <span class="off">{LABELS.visit} ❯</span>}
+    {project.repo && <a href={project.repo} target="_blank" rel="noopener">{LABELS.code} ❯</a>}
+  </div>
+</article>
